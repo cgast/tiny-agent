@@ -1,71 +1,53 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "tiny-agent"
 dynamic = ["version"]
-description = "A minimal CLI agent that executes tasks using command-line tools"
+description = "A sharp, minimal, pipeable, allowlist-only CLI micro-agent with zero runtime dependencies"
 readme = "README.md"
-requires-python = ">=3.8"
+requires-python = ">=3.9"
 license = {text = "MIT"}
-authors = [
-    {name = "tiny-agent contributors"}
-]
-keywords = ["agent", "llm", "cli", "automation", "ai"]
+keywords = ["agent", "llm", "cli", "unix", "sandbox", "allowlist"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.8",
     "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Topic :: Software Development :: Libraries :: Python Modules",
-    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Utilities",
 ]
-dependencies = [
-    "openai>=1.0.0",
-    "anthropic>=0.8.0",
-    "flask>=3.0.0",
-]
+dependencies = []
 
 [project.optional-dependencies]
 dev = [
     "pytest>=7.0.0",
-    "black>=23.0.0",
-    "ruff>=0.1.0",
+    "ruff>=0.4.0",
 ]
 
 [project.urls]
 Homepage = "https://github.com/cgast/tiny-agent"
 Repository = "https://github.com/cgast/tiny-agent"
 Issues = "https://github.com/cgast/tiny-agent/issues"
-Changelog = "https://github.com/cgast/tiny-agent/blob/main/CHANGELOG.md"
 
 [project.scripts]
-tiny-agent = "agent_cli:main"
-tiny-agent-api = "agent_api:main"
+tiny-agent = "tiny_agent.cli:main"
 
 [tool.setuptools.dynamic]
-version = {attr = "version.__version__"}
+version = {attr = "tiny_agent.__version__"}
 
 [tool.setuptools.packages.find]
-where = ["."]
-include = ["agent*", "version"]
-
-[tool.black]
-line-length = 100
-target-version = ['py38']
-
-[tool.ruff]
-line-length = 100
-target-version = "py38"
-select = ["E", "F", "I", "N", "W"]
-ignore = ["E501"]
+where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-python_files = ["test_*.py"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"

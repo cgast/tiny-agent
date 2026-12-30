@@ -1,0 +1,91 @@
+[
+  {
+    "name": "list_files",
+    "description": "List files in a directory with details",
+    "argv": ["ls", "-la", "--", "{path}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "format": "path", "default": ".", "description": "Directory path"}
+      }
+    }
+  },
+  {
+    "name": "read_file",
+    "description": "Read full contents of a file",
+    "argv": ["cat", "--", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "format": "path", "description": "File path to read"}
+      },
+      "required": ["file"]
+    }
+  },
+  {
+    "name": "find_files",
+    "description": "Find files matching a filename pattern",
+    "argv": ["find", "{path}", "-name", "{pattern}", "-type", "f"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "format": "path", "default": ".", "description": "Directory to search"},
+        "pattern": {"type": "string", "description": "Glob pattern (e.g. *.py)"}
+      },
+      "required": ["pattern"]
+    }
+  },
+  {
+    "name": "file_type",
+    "description": "Determine file type",
+    "argv": ["file", "--", "{path}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "format": "path", "description": "Path to inspect"}
+      },
+      "required": ["path"]
+    }
+  },
+  {
+    "name": "file_stat",
+    "description": "Display file size and metadata",
+    "argv": ["stat", "--", "{path}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "format": "path", "description": "Path to stat"}
+      },
+      "required": ["path"]
+    }
+  },
+  {
+    "name": "disk_usage",
+    "description": "Show disk usage up to a given directory depth",
+    "argv": ["du", "-h", "--max-depth={depth}", "--", "{path}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "format": "path", "default": ".", "description": "Directory path"},
+        "depth": {"type": "integer", "minimum": 0, "maximum": 5, "default": 1, "description": "Max depth"}
+      }
+    }
+  },
+  {
+    "name": "find_large_files",
+    "description": "Find files larger than a given size (e.g. 10M, 500k)",
+    "argv": ["find", "{path}", "-type", "f", "-size", "+{size}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "format": "path", "default": ".", "description": "Directory to search"},
+        "size": {
+          "type": "string",
+          "pattern": "^[0-9]+[bcwkMG]$",
+          "description": "Minimum size with unit suffix (e.g. 10M, 500k)"
+        }
+      },
+      "required": ["size"]
+    }
+  }
+]

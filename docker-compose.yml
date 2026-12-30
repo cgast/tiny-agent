@@ -1,20 +1,17 @@
-version: '3.8'
-
 services:
-  agent:
+  tiny-agent:
     build: .
-    image: cli-agent:latest
-    container_name: cli-agent
+    image: tiny-agent:latest
+    read_only: true
+    tmpfs:
+      - /tmp
     volumes:
-      # Mount your local directory to /workspace in container
-      - ./workspace:/workspace
-      # Optionally: mount custom commands.json
-      # - ./custom-commands.json:/home/agent/.agent/commands.json:ro
+      - ./workspace:/workspace:ro
     environment:
-      # Set your API keys here or use .env file
-      - OPENAI_API_KEY=${OPENAI_API_KEY}
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
-    # Example: run with a task
-    # command: ["Find all Python files and count lines of code"]
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - LLM_API_KEY=${LLM_API_KEY:-}
+      - LLM_PROVIDER=${LLM_PROVIDER:-openai}
+      - LLM_MODEL=${LLM_MODEL:-}
+      - LLM_BASE_URL=${LLM_BASE_URL:-}
     stdin_open: true
-    tty: true

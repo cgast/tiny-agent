@@ -1,0 +1,74 @@
+[
+  {
+    "name": "find_dockerfiles",
+    "description": "Find Dockerfiles in a directory",
+    "argv": ["find", "{path}", "-type", "f", "(", "-name", "Dockerfile*", "-o", "-name", "*.dockerfile", ")"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "format": "path", "default": ".", "description": "Directory to search"}
+      }
+    }
+  },
+  {
+    "name": "find_compose_files",
+    "description": "Find docker-compose YAML files",
+    "argv": ["find", "{path}", "-type", "f", "(", "-name", "docker-compose*.yml", "-o", "-name", "docker-compose*.yaml", "-o", "-name", "compose*.yml", "-o", "-name", "compose*.yaml", ")"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "format": "path", "default": ".", "description": "Directory to search"}
+      }
+    }
+  },
+  {
+    "name": "find_manifests",
+    "description": "Find common package and dependency manifests",
+    "argv": ["find", "{path}", "-type", "f", "(", "-name", "pyproject.toml", "-o", "-name", "requirements*.txt", "-o", "-name", "package.json", "-o", "-name", "go.mod", "-o", "-name", "Cargo.toml", ")"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "format": "path", "default": ".", "description": "Directory to search"}
+      }
+    }
+  },
+  {
+    "name": "read_file",
+    "description": "Read a configuration file",
+    "argv": ["cat", "--", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "format": "path", "description": "File path"}
+      },
+      "required": ["file"]
+    }
+  },
+  {
+    "name": "disk_space",
+    "description": "Show filesystem disk space usage",
+    "argv": ["df", "-h"],
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "memory_usage",
+    "description": "Show system memory usage",
+    "argv": ["free", "-h"],
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "system_uptime",
+    "description": "Show system uptime and load averages",
+    "argv": ["uptime"],
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
+  }
+]

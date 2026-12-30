@@ -2,64 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.4.0] - 2026-12-30
 
-## [Unreleased]
+### Changed
+- **Zero runtime dependencies**: replaced `openai`, `anthropic`, and `flask` with a pure Python 3.9+ standard library implementation (`src/tiny_agent/`).
+- **Strict `argv`-only tool allowlists**: replaced error-prone string command templates with explicit `argv` arrays, full JSON Schema type/pattern/range validation, `Path.resolve()` workspace path jailing, and scrubbed child process environments.
+- **Fixed Anthropic & OpenAI-compatible support**: proper message/tool translation for both Anthropic `/v1/messages` and OpenAI `/chat/completions` (including custom `LLM_BASE_URL` endpoints like Ollama/OpenRouter/vLLM), retrying only transient `429`/`5xx`/network errors.
+- **Unix-first CLI**: added automatic piped `stdin` support, repeatable `--tools` profile composition, `--no-tools`, `--list-tools`, `--json`, and structured exit codes (`0`/`1`/`2`/`130`).
+- **Consolidated profiles**: replaced broken `templates/` and `examples/` with 7 tested `argv`-only profiles in `profiles/`.
+- **Fixed Docker sandbox**: non-root, read-only container running `python -m tiny_agent` with zero `pip install` steps and pipe-safe `agent.sh --sandbox`.
 
-### Added
-- Semantic versioning support
-- CHANGELOG.md for version history tracking
-- `/release-github` command for automated releases
+### Removed
+- Legacy `agent.py`, Flask HTTP API (`agent_api.py`), unsafe auto-detect CLI mode (`cli_commands.py`), and partial interactive REPL (`agent_cli.py`).
 
 ## [0.3.0] - 2025-11-23
 
-### Fixed
-- Command execution issues with glob patterns and path validation
-
-### Changed
-- Improved error handling for command execution
+- Command execution fixes and documentation updates.
 
 ## [0.2.0] - 2025-11-18
 
-### Added
-- Unix-style I/O support (stdout for results, stderr for progress)
-- Verbosity control (quiet, normal, verbose, debug)
-- HTTP GET command for fetching web content
-- .env file support for configuration
-- Unified agent.sh runner script
-- UNIX_IO.md documentation
-
-### Removed
-- dotenv integration from core modules (simplified configuration)
-- Makefile (replaced with setup.sh)
-
-### Changed
-- Updated usage instructions and configuration display
-- Enhanced CLI agent setup and execution
+- Unix-style I/O and verbosity controls.
 
 ## [0.1.0] - 2025-11-17
 
-### Added
-- Initial release
-- Core agent functionality (~380 lines)
-- 50+ tool templates in templates/ directory
-- 4 complete examples (analyze-codebase, log-analysis, data-processing, devops-tasks)
-- Docker sandbox support
-- Parameter validation and security features
-- Path traversal protection
-- Structured logging with configurable levels
-- Support for OpenAI and Anthropic LLM providers
-- Comprehensive documentation (README.md, templates/README.md, examples/README.md)
-- MIT License
-
-### Architecture
-- agent.py - Original monolithic implementation
-- agent_core.py - Pure agent logic with callback interface
-- agent_cli.py - CLI wrapper
-- agent_api.py - HTTP API wrapper with Flask
-
-[Unreleased]: https://github.com/cgast/tiny-agent/compare/v0.3.0...HEAD
-[0.3.0]: https://github.com/cgast/tiny-agent/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/cgast/tiny-agent/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/cgast/tiny-agent/releases/tag/v0.1.0
+- Initial release.

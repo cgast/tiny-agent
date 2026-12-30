@@ -1,50 +1,32 @@
-FROM python:3.11-slim
+FROM python:3.12-slim
 
-# Install basic CLI tools that agent might use
-RUN apt-get update && apt-get install -y \
-    findutils \
-    grep \
+# Minimal read-only CLI tools used by default commands.json and profiles/
+RUN apt-get update && apt-get install -y --no-install-recommends \
     coreutils \
+    file \
+    findutils \
     git \
-    curl \
-    wget \
+    grep \
     jq \
+    procps \
     && rm -rf /var/lib/apt/lists/*
 
-# Create non-root user for security
+# Non-root user + workspace mount point
 RUN useradd -m -u 1000 agent && \
-    mkdir -p /home/agent/.agent && \
-    mkdir -p /workspace && \
+    mkdir -p /opt/tiny-agent /home/agent/.config/tiny-agent /workspace && \
     chown -R agent:agent /home/agent /workspace
 
-# Set working directory
+# Copy zero-dependency package and default allowlist profiles (read-only for agent user)
+COPY src/ /opt/tiny-agent/src/
+COPY profiles/ /opt/tiny-agent/profiles/
+COPY commands.json /home/agent/.config/tiny-agent/commands.json
+
+USER agent
 WORKDIR /workspace
 
-# Copy agent files
-COPY --chown=agent:agent agent_core.py /home/agent/
-COPY --chown=agent:agent agent_cli.py /home/agent/
-COPY --chown=agent:agent agent_api.py /home/agent/
-COPY --chown=agent:agent agent.py /home/agent/
-COPY --chown=agent:agent commands.json /home/agent/.agent/
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/opt/tiny-agent/src \
+    HOME=/home/agent
 
-# Install Python dependencies (including Flask for agent_api.py)
-RUN pip install --no-cache-dir openai anthropic flask
-
-# Switch to non-root user
-USER agent
-
-# Set environment
-ENV PYTHONUNBUFFERED=1
-ENV HOME=/home/agent
-
-# Make agent files executable
-RUN chmod +x /home/agent/*.py
-
-# Expose Flask API port
-EXPOSE 5000
-
-# Entry point - run agent-api.py for web use
-ENTRYPOINT ["python", "/home/agent/agent_api.py"]
-
-# Default command (none needed for API server)
-CMD []
+ENTRYPOINT ["python", "-m", "tiny_agent"]
+CMD ["--help"]

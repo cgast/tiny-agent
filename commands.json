@@ -1,29 +1,31 @@
 [
   {
     "name": "list_files",
-    "description": "List files in a directory",
-    "command": "ls -la {path}",
+    "description": "List files in a workspace directory",
+    "argv": ["ls", "-la", "--", "{path}"],
     "parameters": {
       "type": "object",
       "properties": {
         "path": {
           "type": "string",
-          "description": "Directory path to list"
+          "format": "path",
+          "default": ".",
+          "description": "Directory path inside workspace"
         }
-      },
-      "required": ["path"]
+      }
     }
   },
   {
     "name": "read_file",
-    "description": "Read contents of a file",
-    "command": "cat {file}",
+    "description": "Read the contents of a file",
+    "argv": ["cat", "--", "{file}"],
     "parameters": {
       "type": "object",
       "properties": {
         "file": {
           "type": "string",
-          "description": "File path to read"
+          "format": "path",
+          "description": "File path inside workspace"
         }
       },
       "required": ["file"]
@@ -31,70 +33,76 @@
   },
   {
     "name": "find_files",
-    "description": "Find files by pattern",
-    "command": "find {path} -name {pattern}",
+    "description": "Find files matching a filename glob pattern",
+    "argv": ["find", "{path}", "-name", "{pattern}", "-type", "f"],
     "parameters": {
       "type": "object",
       "properties": {
         "path": {
           "type": "string",
+          "format": "path",
+          "default": ".",
           "description": "Directory to search in"
         },
         "pattern": {
           "type": "string",
-          "description": "File pattern (e.g., '*.py')"
+          "description": "Filename pattern (e.g. *.py)"
         }
       },
-      "required": ["path", "pattern"]
+      "required": ["pattern"]
     }
   },
   {
     "name": "search_content",
-    "description": "Search for text in files using grep",
-    "command": "grep -r {text} {path}",
+    "description": "Search recursively for text in files using grep",
+    "argv": ["grep", "-rn", "--", "{text}", "{path}"],
     "parameters": {
       "type": "object",
       "properties": {
         "text": {
           "type": "string",
-          "description": "Text to search for"
+          "description": "Text or regex pattern to search for"
         },
         "path": {
           "type": "string",
-          "description": "Directory to search in"
+          "format": "path",
+          "default": ".",
+          "description": "File or directory to search in"
         }
       },
-      "required": ["text", "path"]
+      "required": ["text"]
     }
   },
   {
-    "name": "get_disk_usage",
-    "description": "Get disk usage of a directory",
-    "command": "du -sh {path}",
+    "name": "count_lines",
+    "description": "Count lines in a file",
+    "argv": ["wc", "-l", "--", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "format": "path",
+          "description": "File path inside workspace"
+        }
+      },
+      "required": ["file"]
+    }
+  },
+  {
+    "name": "disk_usage",
+    "description": "Show total disk usage of a file or directory",
+    "argv": ["du", "-sh", "--", "{path}"],
     "parameters": {
       "type": "object",
       "properties": {
         "path": {
           "type": "string",
-          "description": "Directory path"
+          "format": "path",
+          "default": ".",
+          "description": "File or directory path inside workspace"
         }
-      },
-      "required": ["path"]
-    }
-  },
-  {
-    "name": "http_get",
-    "description": "Make HTTP GET request",
-    "command": "curl -s {url}",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "url": {
-          "type": "string",
-          "description": "URL to request"
-        }
-      },
-      "required": ["url"]
+      }
     }
   }
 ]

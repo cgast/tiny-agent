@@ -1,0 +1,100 @@
+[
+  {
+    "name": "find_json_files",
+    "description": "Find all JSON files in a directory",
+    "argv": ["find", "{path}", "-name", "*.json", "-type", "f"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "format": "path", "default": ".", "description": "Directory to search"}
+      }
+    }
+  },
+  {
+    "name": "query_json",
+    "description": "Query or pretty-print a JSON file using jq (use '.' to pretty-print)",
+    "argv": ["jq", "{query}", "--", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "format": "path", "description": "JSON file path"},
+        "query": {"type": "string", "default": ".", "description": "jq filter expression (e.g. '.', 'keys', '.items[]')"}
+      },
+      "required": ["file"]
+    }
+  },
+  {
+    "name": "validate_json",
+    "description": "Validate JSON syntax using jq",
+    "argv": ["jq", "empty", "--", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "format": "path", "description": "JSON file to validate"}
+      },
+      "required": ["file"]
+    }
+  },
+  {
+    "name": "find_csv_files",
+    "description": "Find all CSV files in a directory",
+    "argv": ["find", "{path}", "-name", "*.csv", "-type", "f"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "format": "path", "default": ".", "description": "Directory to search"}
+      }
+    }
+  },
+  {
+    "name": "csv_head",
+    "description": "Show first N lines of a CSV file",
+    "argv": ["head", "-n", "{lines}", "--", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "format": "path", "description": "CSV file path"},
+        "lines": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 20, "description": "Number of lines"}
+      },
+      "required": ["file"]
+    }
+  },
+  {
+    "name": "csv_extract_column",
+    "description": "Extract a 1-indexed comma-separated column from a CSV file",
+    "argv": ["cut", "-d,", "-f{column}", "--", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "format": "path", "description": "CSV file path"},
+        "column": {"type": "integer", "minimum": 1, "maximum": 200, "description": "1-indexed column number"}
+      },
+      "required": ["file", "column"]
+    }
+  },
+  {
+    "name": "csv_sort_column",
+    "description": "Sort a CSV file by a 1-indexed column",
+    "argv": ["sort", "-t,", "-k{column}", "--", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "format": "path", "description": "CSV file path"},
+        "column": {"type": "integer", "minimum": 1, "maximum": 200, "description": "1-indexed column number"}
+      },
+      "required": ["file", "column"]
+    }
+  },
+  {
+    "name": "count_rows",
+    "description": "Count lines in a data file",
+    "argv": ["wc", "-l", "--", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "format": "path", "description": "File path"}
+      },
+      "required": ["file"]
+    }
+  }
+]

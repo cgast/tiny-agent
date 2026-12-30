@@ -1,0 +1,88 @@
+[
+  {
+    "name": "list_files",
+    "description": "List files in a directory",
+    "argv": ["ls", "-la", "--", "{path}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "format": "path", "default": ".", "description": "Directory path"}
+      }
+    }
+  },
+  {
+    "name": "read_file",
+    "description": "Read a source file",
+    "argv": ["cat", "--", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "format": "path", "description": "File path"}
+      },
+      "required": ["file"]
+    }
+  },
+  {
+    "name": "find_by_extension",
+    "description": "Find files by extension (without leading dot, e.g. py, js, go)",
+    "argv": ["find", "{path}", "-name", "*.{extension}", "-type", "f"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "format": "path", "default": ".", "description": "Directory to search"},
+        "extension": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "File extension without leading dot"
+        }
+      },
+      "required": ["extension"]
+    }
+  },
+  {
+    "name": "find_todos",
+    "description": "Find TODO, FIXME, XXX, and HACK comments",
+    "argv": ["grep", "-rnE", "TODO|FIXME|XXX|HACK", "--", "{path}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "format": "path", "default": ".", "description": "Directory or file to search"}
+      }
+    }
+  },
+  {
+    "name": "find_python_imports",
+    "description": "List import statements in Python files",
+    "argv": ["grep", "-rnE", "--include=*.py", "^(import|from) ", "--", "{path}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "format": "path", "default": ".", "description": "Directory to search"}
+      }
+    }
+  },
+  {
+    "name": "python_check_syntax",
+    "description": "Check a Python file for syntax errors",
+    "argv": ["python3", "-m", "py_compile", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "format": "path", "description": "Python file to check"}
+      },
+      "required": ["file"]
+    }
+  },
+  {
+    "name": "git_log",
+    "description": "Show recent commits",
+    "argv": ["git", "-C", "{path}", "log", "--oneline", "-n", "{count}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "format": "path", "default": ".", "description": "Repository path"},
+        "count": {"type": "integer", "minimum": 1, "maximum": 100, "default": 15, "description": "Commit count"}
+      }
+    }
+  }
+]
