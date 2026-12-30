@@ -1,0 +1,66 @@
+[
+  {
+    "name": "search_content",
+    "description": "Search recursively for text in files",
+    "argv": ["grep", "-rn", "--", "{text}", "{path}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "text": {"type": "string", "description": "Text or regex pattern"},
+        "path": {"type": "string", "format": "path", "default": ".", "description": "File or directory"}
+      },
+      "required": ["text"]
+    }
+  },
+  {
+    "name": "search_ignore_case",
+    "description": "Case-insensitive recursive text search",
+    "argv": ["grep", "-rni", "--", "{text}", "{path}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "text": {"type": "string", "description": "Text or regex pattern"},
+        "path": {"type": "string", "format": "path", "default": ".", "description": "File or directory"}
+      },
+      "required": ["text"]
+    }
+  },
+  {
+    "name": "head_file",
+    "description": "Show first N lines of a file",
+    "argv": ["head", "-n", "{lines}", "--", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "format": "path", "description": "File path"},
+        "lines": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 20, "description": "Number of lines"}
+      },
+      "required": ["file"]
+    }
+  },
+  {
+    "name": "tail_file",
+    "description": "Show last N lines of a file",
+    "argv": ["tail", "-n", "{lines}", "--", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "format": "path", "description": "File path"},
+        "lines": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 20, "description": "Number of lines"}
+      },
+      "required": ["file"]
+    }
+  },
+  {
+    "name": "word_count",
+    "description": "Count lines, words, and bytes in a file",
+    "argv": ["wc", "--", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "format": "path", "description": "File path"}
+      },
+      "required": ["file"]
+    }
+  }
+]

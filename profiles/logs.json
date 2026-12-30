@@ -1,0 +1,100 @@
+[
+  {
+    "name": "find_log_files",
+    "description": "Find all .log files in a directory",
+    "argv": ["find", "{path}", "-name", "*.log", "-type", "f"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "format": "path", "default": ".", "description": "Directory to search"}
+      }
+    }
+  },
+  {
+    "name": "tail_log",
+    "description": "Show the last N lines of a log file",
+    "argv": ["tail", "-n", "{lines}", "--", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "format": "path", "description": "Log file path"},
+        "lines": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 50, "description": "Number of lines"}
+      },
+      "required": ["file"]
+    }
+  },
+  {
+    "name": "head_log",
+    "description": "Show the first N lines of a log file",
+    "argv": ["head", "-n", "{lines}", "--", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "format": "path", "description": "Log file path"},
+        "lines": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 50, "description": "Number of lines"}
+      },
+      "required": ["file"]
+    }
+  },
+  {
+    "name": "grep_errors",
+    "description": "Find error, exception, failed, or fatal lines in a log file",
+    "argv": ["grep", "-inE", "error|exception|failed|fatal", "--", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "format": "path", "description": "Log file path"}
+      },
+      "required": ["file"]
+    }
+  },
+  {
+    "name": "grep_warnings",
+    "description": "Find warning lines in a log file",
+    "argv": ["grep", "-inE", "warn|warning", "--", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "format": "path", "description": "Log file path"}
+      },
+      "required": ["file"]
+    }
+  },
+  {
+    "name": "count_errors",
+    "description": "Count error lines in a log file",
+    "argv": ["grep", "-icE", "error|exception|failed|fatal", "--", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "format": "path", "description": "Log file path"}
+      },
+      "required": ["file"]
+    }
+  },
+  {
+    "name": "search_log_pattern",
+    "description": "Search a log file for an extended regex pattern with line numbers",
+    "argv": ["grep", "-nE", "--", "{pattern}", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "format": "path", "description": "Log file path"},
+        "pattern": {"type": "string", "description": "Extended regex pattern"}
+      },
+      "required": ["file", "pattern"]
+    }
+  },
+  {
+    "name": "log_size",
+    "description": "Show disk size of a log file",
+    "argv": ["du", "-h", "--", "{file}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string", "format": "path", "description": "Log file path"}
+      },
+      "required": ["file"]
+    }
+  }
+]

@@ -1,765 +1,150 @@
-# Tiny Agent
+# tiny-agent
 
-> A minimal, extensible agent framework that executes tasks using command-line tools.
+A sharp, minimal, pipeable, allowlist-only CLI micro-agent.
 
-**Runs in a Docker sandbox** for security and isolation.
+- **Zero runtime dependencies** — pure Python 3.9+ standard library (`urllib.request`, `subprocess`, `json`, `argparse`).
+- **Strict allowlist execution** — tools are explicit `argv` arrays (`shell=False`, never a shell), with JSON Schema type/pattern checks, `Path.resolve()` workspace jailing, and scrubbed subprocess environments so API keys never leak to child commands.
+- **True Unix I/O** — reads piped `stdin`, writes only the final result (or `--json`) to `stdout`, sends progress/errors to `stderr`, and returns meaningful exit codes (`0` done, `1` error, `2` max steps, `130` interrupted).
+- **Provider-agnostic** — native support for OpenAI, any OpenAI-compatible endpoint (`LLM_BASE_URL` for Ollama, OpenRouter, vLLM, Groq), and Anthropic.
+- **Optional read-only Docker sandbox** — tiny `python:3.12-slim` image with zero `pip install` steps.
 
-[![Version](https://img.shields.io/badge/version-0.3.0-blue.svg)](CHANGELOG.md)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
+## Quick Start
 
-## ⭐ Key Features
-
-- ✅ **Minimal Core**: ~380 lines of clean, readable Python code
-- ✅ **Interactive Mode**: Aider-like REPL with slash commands, history, and undo
-- ✅ **Three Interfaces**: CLI, HTTP API, and Pure Core
-- ✅ **Extensible**: 50+ tools in templates, 4 complete examples
-- ✅ **Secure**: Sandboxed Docker execution, input validation, path traversal protection
-- ✅ **Robust**: Retry logic with exponential backoff, timeout handling, comprehensive error handling
-- ✅ **Observable**: Structured logging with configurable levels, token usage tracking
-- ✅ **LLM Agnostic**: OpenAI, Anthropic, or bring your own
-- ✅ **Unix Philosophy**: stdout for results, stderr for progress - composable with pipes
-- ✅ **MIT Licensed**: Free to use and modify
-
-## 🚀 Quick Start
+No virtual environment or `pip install` required to run from source:
 
 ```bash
-# 1. Clone and setup
-git clone https://github.com/cgast/tiny-agent.git
-cd tiny-agent
-./setup.sh
+export OPENAI_API_KEY=sk-...
+# or: export ANTHROPIC_API_KEY=sk-ant-... LLM_PROVIDER=anthropic
+# or local Ollama: export LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=qwen2.5:7b
 
-# 2. Set your API key
-export OPENAI_API_KEY=sk-your-key-here
-# OR
-export ANTHROPIC_API_KEY=sk-ant-your-key-here
+# Run directly from repo
+./agent.sh "List Python files in workspace and summarize what they do" -w ./workspace
 
-# 3. Run the agent
-./agent.sh "Find all Python files"
-
-# Or run in Docker sandbox
-./agent.sh --mode sandbox "Find all Python files"
+# Or install editable as a CLI command
+pip install -e .
+tiny-agent "Find TODO comments" -w ./workspace
 ```
 
-## 📖 Table of Contents
-
-- [Architecture](#-architecture)
-- [Installation](#-installation)
-- [Usage](#-usage)
-  - [CLI Usage](#cli-usage)
-  - [HTTP API Usage](#http-api-usage)
-  - [Programmatic Usage](#programmatic-usage)
-- [Commands and Tools](#-commands-and-tools)
-- [Templates and Examples](#-templates-and-examples)
-- [Configuration](#-configuration)
-  - [Loop Length and Termination](#loop-length-and-termination)
-- [Unix-Style I/O](#-unix-style-io)
-- [Security](#-security)
-- [Development](#-development)
-- [Documentation](#-documentation)
-- [Contributing](#-contributing)
-- [License](#-license)
-
-## 🏗 Architecture
-
-Tiny Agent uses a clean, modular architecture with three separate components:
-
-```
-┌──────────────────────────────────────┐
-│   agent_core.py (~380 lines)         │  ← Pure agent logic
-│   - LLM interaction                  │     No I/O dependencies
-│   - Tool execution                   │     Callback-based
-│   - Planning & reasoning             │     Easy to test
-└──────────────────────────────────────┘
-         ▲                    ▲
-         │                    │
-         │ Callbacks          │ Callbacks
-         │                    │
-┌────────────────┐   ┌─────────────────┐
-│ agent_cli.py   │   │ agent_api.py    │
-│ (~180 lines)   │   │ (~330 lines)    │
-│                │   │                 │
-│ CLI wrapper    │   │ HTTP API        │
-│ stdin/stdout   │   │ Flask + SSE     │
-└────────────────┘   └─────────────────┘
-```
-
-### Components
-
-1. **[agent_core.py](agent_core.py)** - Pure agent logic with callback interface
-   - No print statements or input() calls
-   - All I/O through callbacks
-   - Easy to test and reuse
-
-2. **[agent_cli.py](agent_cli.py)** - Command-line interface
-   - Unix-style I/O (results to stdout, progress to stderr)
-   - Verbosity control
-   - Interactive prompts
-
-3. **[agent_api.py](agent_api.py)** - HTTP API server
-   - Flask-based REST API
-   - Server-Sent Events for streaming
-   - Multi-session support
-
-For detailed architecture diagrams and flow, see [.claude/reports/](.claude/reports/).
-
-## 💾 Installation
-
-### Requirements
-
-- Python 3.8+
-- Docker (optional, for sandbox mode)
-- OpenAI or Anthropic API key
-
-### Install
+### Piping & Composition
 
 ```bash
-# Clone the repository
-git clone https://github.com/cgast/tiny-agent.git
-cd tiny-agent
+# Pipe stdin as context for a goal
+git diff | tiny-agent --no-tools "Summarize the behavioral changes in 3 bullets"
 
-# Run setup script (creates venv, installs dependencies)
-./setup.sh
+# Pipe prompt directly
+echo "Count lines in workspace/example.py" | tiny-agent -w ./workspace
 
-# Or manually
-python3 -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+# Compose multiple allowlist profiles (later files override by tool name)
+tiny-agent -t profiles/files.json -t profiles/git.json "What changed recently?"
+
+# Structured JSON output for scripts / CI
+tiny-agent --json -q "Find all TODO comments" -w ./workspace | jq -r '.output'
 ```
 
-### API Keys
+### Read-Only Docker Sandbox
 
 ```bash
-# Option 1: Environment variables
-export OPENAI_API_KEY=sk-your-key-here
-export LLM_PROVIDER=openai
-export LLM_MODEL=gpt-4
+./agent.sh --sandbox -w ./workspace "Find all TODO comments"
 
-# Option 2: .env file (create from template)
-cp .env.example .env
-# Edit .env and add your keys
+# Pipe stdin into the sandboxed container
+git diff | ./agent.sh --sandbox --no-tools "Flag any risky changes"
 ```
 
-## 🎯 Usage
+## Tool Allowlist Format (`commands.json` / `profiles/*.json`)
 
-### CLI Usage
+Every tool declares an explicit `argv` array — never a shell command string:
 
-The CLI interface is the simplest way to use Tiny Agent:
-
-```bash
-# Basic usage
-./agent.sh "Find all Python files"
-./agent.sh "Count lines of code in all .py files"
-./agent.sh "Search for TODO comments"
-
-# Sandbox mode (Docker)
-./agent.sh --mode sandbox "Analyze this codebase"
-./agent.sh -m sandbox -w ./logs "How many errors are in the logs?"
-
-# Unix-style piping (results to stdout, progress to stderr)
-./agent.sh "Get AI news from Hacker News" > news.txt
-./agent.sh "List Python files" | grep "test"
-./agent.sh "Calculate total" 2>/dev/null  # Quiet mode
-
-# Verbosity control
-export AGENT_VERBOSITY=quiet    # Only errors
-export AGENT_VERBOSITY=normal   # Key actions (default)
-export AGENT_VERBOSITY=verbose  # Include agent thoughts
-export AGENT_VERBOSITY=debug    # All details
-
-# Direct Python (without wrapper script)
-source .venv/bin/activate
-python agent_cli.py "Your task here"
+```json
+[
+  {
+    "name": "search_content",
+    "description": "Search recursively for text in files using grep",
+    "argv": ["grep", "-rn", "--", "{text}", "{path}"],
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "text": { "type": "string", "description": "Pattern to search for" },
+        "path": { "type": "string", "format": "path", "default": ".", "description": "Path inside workspace" }
+      },
+      "required": ["text"]
+    }
+  }
+]
 ```
 
-See [UNIX_IO.md](UNIX_IO.md) for detailed I/O documentation.
+Key safety guarantees in [`src/tiny_agent/tools.py`](src/tiny_agent/tools.py):
 
-### Interactive Mode
+1. **`shell=False` always** — each `argv` element is passed directly to `execve`; user values are never word-split or parsed by a shell.
+2. **Inline token interpolation** — supports `"--max-depth={depth}"`, `"+{size}"`, `"{commit}:{file}"` without shell parsing.
+3. **Workspace path jail** — any parameter with `"format": "path"` (or listed in `"path_params"`) is resolved with `Path.resolve()` and rejected if it escapes `--workspace` (including via `..` or symlinks).
+4. **Strict parameter validation** — rejects unknown keys, validates types (`string`, `integer`, `number`, `boolean`), `minimum`/`maximum`, `enum`, and `pattern`.
+5. **Scrubbed child environment** — `*_API_KEY`, `*_TOKEN`, `*_SECRET`, `OPENAI_*`, `ANTHROPIC_*`, `LLM_*`, etc. are stripped before spawning subprocesses.
 
-Start an interactive session with slash commands, command history, and more:
+### Included Profiles
 
-```bash
-# Start interactive mode
-./agent.sh -i
-./agent.sh --interactive
+| Profile | Tools |
+|---|---|
+| `commands.json` | Default read-only set (`list_files`, `read_file`, `find_files`, `search_content`, `count_lines`, `disk_usage`) |
+| `profiles/files.json` | Directory listing, reading, `find`, `file`, `stat`, `du`, large-file search |
+| `profiles/text.json` | `grep`, case-insensitive search, `head`, `tail`, `wc` |
+| `profiles/git.json` | Read-only `git status`, `log`, `diff`, `branch`, `show` |
+| `profiles/data.json` | `jq` query/validate, CSV `head`/`cut`/`sort`/`wc` |
+| `profiles/logs.json` | Log discovery, `tail`/`head`, error/warning grep & counts, size |
+| `profiles/code.json` | Extension search, TODO scan, Python imports, `py_compile`, `git log` |
+| `profiles/devops.json` | Dockerfiles, compose files, manifests, `df`, `free`, `uptime` |
 
-# Or just run without arguments
-./agent.sh
-```
+List loaded tools anytime with `tiny-agent --list-tools` (or `-t profiles/git.json --list-tools`).
 
-**Available Slash Commands:**
+## CLI Options & Environment Variables
 
-| Command | Description |
-|---------|-------------|
-| `/help` | Show all available commands |
-| `/tools` | List available tools |
-| `/run <cmd>` | Run a shell command and show output |
-| `/clear` | Clear conversation history |
-| `/undo` | Undo last file change |
-| `/tokens` | Show token usage statistics |
-| `/verbose [level]` | Set verbosity (quiet/normal/verbose/debug) |
-| `/model [name]` | Show or change current model |
-| `/status` | Show session status |
-| `/history` | Show command history |
-| `/quit`, `/exit` | Exit interactive mode |
+| Flag | Env Var | Default | Description |
+|---|---|---|---|
+| `-t, --tools FILE` | — | `./commands.json` | Allowlist JSON file (repeatable) |
+| `--no-tools` | — | `false` | Disable all tools |
+| `--list-tools` | — | `false` | Show loaded tools and exit |
+| `-w, --workspace DIR` | — | `.` | Working directory & path jail root |
+| `-p, --provider` | `LLM_PROVIDER` | `openai` | `openai` or `anthropic` |
+| `-m, --model` | `LLM_MODEL` | `gpt-4o-mini` / `claude-sonnet-4-20250514` | Model ID |
+| `--base-url` | `LLM_BASE_URL` | provider default | Custom API base URL |
+| `--max-steps` | `MAX_STEPS` | `20` | Max tool/LLM iterations |
+| `--timeout` | `COMMAND_TIMEOUT` | `30` | Per-command timeout (seconds) |
+| `--json` | — | `false` | Output structured JSON to `stdout` |
+| `-q, --quiet` | — | `false` | Suppress progress on `stderr` |
+| `-v, --verbose` | — | `false` | Show steps, model text, tool previews |
 
-**Features:**
-
-- **Command History**: Use ↑/↓ arrows to navigate, Ctrl+R to search
-- **Tab Completion**: Complete slash commands with Tab
-- **Token Tracking**: See input/output token usage after each task
-- **Undo Support**: Revert file changes made by the agent
-- **Model Switching**: Change LLM model mid-session
-
-**Example Session:**
-
-```
-╭─────────────────────────────────────────────────╮
-│           Tiny Agent - Interactive Mode         │
-│        Type /help for available commands        │
-╰─────────────────────────────────────────────────╯
-  Model: openai/gpt-4
-  Tools: 6 loaded
-
-tiny-agent> /tools
-Available Tools:
-
-  list_files
-    List files in a directory
-    Parameters: path
-  ...
-
-tiny-agent> Find all Python files in src/
-🎯 Goal: Find all Python files in src/
-🔧 Executing: find_files({'path': 'src', 'pattern': '*.py'})
-📋 Result: src/main.py
-src/utils.py
-...
-
-📊 Tokens: 1,234 (890 in / 344 out) | Calls: 2
-
-tiny-agent> /undo
-Undone: restored src/main.py to previous version
-
-tiny-agent> /quit
-Goodbye!
-```
-
-### HTTP API Usage
-
-Run the agent as a web service:
-
-```bash
-# Start the server
-python agent_api.py
-
-# Make requests
-curl -X POST http://localhost:5000/prompt \
-  -H "Content-Type: application/json" \
-  -d '{
-    "session_id": "test",
-    "prompt": "List all Python files",
-    "auto_respond": true
-  }'
-```
-
-**Python client example:**
+## Programmatic Usage
 
 ```python
-import requests
-import json
-
-# Start agent task
-response = requests.post(
-    "http://localhost:5000/prompt",
-    json={
-        "session_id": "my-session",
-        "prompt": "Find the largest Python file",
-        "auto_respond": True
-    },
-    stream=True
-)
-
-# Handle streaming events
-for line in response.iter_lines():
-    if line and line.startswith(b'data: '):
-        event = json.loads(line[6:])
-
-        if event['type'] == 'output':
-            print(event['content'], end='')
-        elif event['type'] == 'complete':
-            print(f"\nResult: {event['content']}")
-            break
-        elif event['type'] == 'error':
-            print(f"\nError: {event['content']}")
-            break
-```
-
-**Interactive mode** (agent can ask follow-up questions):
-
-```python
-# Set auto_respond to False
-response = requests.post(
-    "http://localhost:5000/prompt",
-    json={
-        "session_id": "interactive",
-        "prompt": "Analyze the codebase",
-        "auto_respond": False
-    },
-    stream=True
-)
-
-for line in response.iter_lines():
-    if line and line.startswith(b'data: '):
-        event = json.loads(line[6:])
-
-        if event['type'] == 'question':
-            # Agent is asking for input
-            user_input = input(f"{event['content']}: ")
-
-            # Send response
-            requests.post(
-                "http://localhost:5000/respond",
-                json={
-                    "session_id": "interactive",
-                    "response": user_input
-                }
-            )
-```
-
-**API Endpoints:**
-
-- `POST /prompt` - Start agent execution (returns SSE stream)
-- `POST /respond` - Send response to waiting agent
-- `GET /health` - Health check
-- `GET /sessions` - List active sessions
-
-### Programmatic Usage
-
-Use the core agent directly in your Python code:
-
-```python
-from agent_core import agent_loop, AgentConfig, AgentCallbacks
 from pathlib import Path
+from tiny_agent import AgentConfig, load_tools, run_agent
 
-# Configure the agent
-config = AgentConfig(
-    llm_provider="openai",
-    llm_model="gpt-4",
-    max_iterations=50,
-    command_timeout=30,
-    completion_threshold=0.8
+tools = load_tools([Path("commands.json")])
+result = run_agent(
+    "Count lines in example.py",
+    tools,
+    AgentConfig(provider="openai", model="gpt-4o-mini", workspace=Path("workspace")),
 )
-
-# Define custom callbacks
-def on_thinking(content: str):
-    print(f"Agent is thinking: {content}")
-
-def on_tool_call(name: str, args: dict):
-    print(f"Executing tool: {name}({args})")
-
-def on_need_input(question: str) -> str:
-    return input(f"{question}: ")
-
-callbacks = AgentCallbacks(
-    on_thinking=on_thinking,
-    on_tool_call=on_tool_call,
-    on_need_input=on_need_input
-)
-
-# Run the agent
-result = agent_loop(
-    goal="Find all Python files",
-    agent_dir=Path.home() / ".agent",
-    config=config,
-    callbacks=callbacks
-)
-
-print(f"Result: {result}")
+print(result.output)
 ```
 
-## 🔧 Commands and Tools
-
-Tools are defined in `commands.json` using JSON schema:
-
-```json
-{
-  "name": "glob",
-  "description": "Find files matching a pattern",
-  "command": "find . -name '{pattern}' -type f",
-  "parameters": {
-    "type": "object",
-    "properties": {
-      "pattern": {
-        "type": "string",
-        "description": "Glob pattern to match files"
-      }
-    },
-    "required": ["pattern"]
-  }
-}
-```
-
-**Key features:**
-
-- JSON Schema validation
-- Parameter type checking
-- Shell injection protection
-- Path traversal prevention
-- Timeout enforcement
-
-**Creating custom tools:**
-
-```json
-{
-  "name": "count_lines",
-  "description": "Count lines in a file",
-  "command": "wc -l {filepath}",
-  "parameters": {
-    "type": "object",
-    "properties": {
-      "filepath": {
-        "type": "string",
-        "description": "Path to the file"
-      }
-    },
-    "required": ["filepath"]
-  }
-}
-```
-
-## 📚 Templates and Examples
-
-### Templates
-
-Pre-built tool collections for specific use cases:
+## Architecture
 
 ```text
-templates/
-├── basic/              # File operations, text processing, system info
-├── development/        # Git, Python, Docker tools
-├── data/               # JSON, CSV, API tools
-└── devops/             # Logging, monitoring tools
+src/tiny_agent/
+├── llm.py    # Zero-dep stdlib HTTP client (OpenAI-compatible + Anthropic)
+├── tools.py  # Allowlist loader, schema + path-jail validator, scrubbed subprocess runner
+├── core.py   # Pure callback-driven agent loop
+└── cli.py    # Pipeable Unix CLI
 ```
 
-**Using templates:**
+## Running Tests
 
 ```bash
-# Use a single template
-cp templates/development/git-tools.json commands.json
-./agent.sh "Show me recent commit history"
-
-# Combine multiple templates
-jq -s 'add' \
-  templates/basic/file-operations.json \
-  templates/development/python-tools.json \
-  > commands.json
+python3 -m unittest discover -s tests -v
+# or if pytest is installed:
+pytest
 ```
 
-See [templates/README.md](templates/README.md) for all available templates.
+## License
 
-### Examples
-
-Complete, ready-to-use configurations:
-
-```text
-examples/
-├── analyze-codebase/   # Code analysis tools
-├── log-analysis/       # Log file analysis
-├── data-processing/    # CSV/JSON processing
-└── devops-tasks/       # DevOps automation
-```
-
-**Using examples:**
-
-```bash
-# Copy example configuration
-cp examples/analyze-codebase/commands.json commands.json
-
-# Run with example
-./agent.sh "Analyze this Python project"
-```
-
-See [examples/README.md](examples/README.md) for detailed documentation.
-
-## ⚙️ Configuration
-
-Configuration via environment variables:
-
-```bash
-# LLM Provider (required)
-OPENAI_API_KEY=sk-your-key        # For OpenAI
-ANTHROPIC_API_KEY=sk-ant-your-key # For Anthropic
-
-# LLM Settings
-LLM_PROVIDER=openai        # openai or anthropic
-LLM_MODEL=gpt-4            # Model to use
-
-# Agent Behavior
-MAX_ITERATIONS=50          # Max agent loop iterations
-COMPLETION_THRESHOLD=0.8   # Confidence threshold to finish (0.0-1.0)
-COMMAND_TIMEOUT=30         # Timeout for commands (seconds)
-MAX_RETRIES=3              # LLM call retries
-MAX_OUTPUT_SIZE=5000       # Output truncation size
-
-# Logging
-LOG_LEVEL=WARNING          # DEBUG, INFO, WARNING, ERROR
-AGENT_VERBOSITY=normal     # quiet, normal, verbose, debug
-```
-
-**Verbosity levels:**
-- `quiet` - Only critical errors
-- `normal` - Key actions and results (default)
-- `verbose` - Include agent thoughts
-- `debug` - All logs and details
-
-**Note:** stdout always contains only the final result, regardless of verbosity. Progress goes to stderr.
-
-### Loop Length and Termination
-
-The agent runs in an iterative loop: call the LLM, execute any requested tools, then assess whether the goal is complete. Two settings control when the loop stops:
-
-| Setting | Default | Description |
-|---------|---------|-------------|
-| `MAX_ITERATIONS` | 50 | Hard upper limit on loop iterations. The agent stops unconditionally after this many iterations, even if the task is incomplete. |
-| `COMPLETION_THRESHOLD` | 0.8 | Minimum confidence score (0.0–1.0) the LLM must report before the agent will accept a "complete" status. |
-
-**How completion assessment works:**
-
-After each iteration where the LLM returns no tool calls, the agent asks the LLM to assess the current state. The assessment includes a **confidence score** from 0.0 to 1.0:
-
-| Confidence | Meaning |
-|------------|---------|
-| 1.0 | Completely certain the goal is fully accomplished |
-| 0.8–0.9 | Very confident, minor improvements possible but goal is met |
-| 0.5–0.7 | Partially done, important aspects may still need work |
-| 0.2–0.4 | Early progress, significant work remaining |
-| 0.0–0.1 | Just started or no meaningful progress |
-
-If the LLM reports "complete" but its confidence is **below** the threshold, the agent overrides the status to "continue" and keeps iterating, prompting the LLM to improve the solution quality.
-
-**Tuning the threshold:**
-
-- **Higher values** (e.g. 0.9) — the agent works longer, producing more thorough results at the cost of more LLM calls
-- **Lower values** (e.g. 0.5) — the agent finishes sooner, useful for quick tasks where perfection isn't needed
-- **0.0** — effectively disables the threshold; the agent finishes as soon as the LLM says "complete"
-
-```bash
-# Example: strict quality threshold with generous iteration budget
-COMPLETION_THRESHOLD=0.95
-MAX_ITERATIONS=100
-
-# Example: fast mode for simple tasks
-COMPLETION_THRESHOLD=0.5
-MAX_ITERATIONS=20
-```
-
-Programmatic usage:
-
-```python
-config = AgentConfig(
-    max_iterations=100,
-    completion_threshold=0.95,  # Agent keeps going until very confident
-)
-```
-
-## 🔄 Unix-Style I/O
-
-Tiny Agent follows Unix philosophy:
-
-- **Results** → stdout
-- **Progress** → stderr
-
-This enables powerful composition:
-
-```bash
-# Save result to file (see progress on screen)
-./agent.sh "Get AI news" > news.txt
-
-# Pipe result to another command
-./agent.sh "List Python files" | grep "test"
-./agent.sh "Get TODO comments" | wc -l
-
-# Silent operation (result only)
-result=$(./agent.sh "Calculate total" 2>/dev/null)
-
-# Separate result and logs
-./agent.sh "Analyze code" > result.txt 2> log.txt
-
-# Chain with Unix tools
-./agent.sh "Get stats" | jq '.count' | bc
-```
-
-See [UNIX_IO.md](UNIX_IO.md) for detailed documentation and examples.
-
-## 🔒 Security
-
-### Docker Sandbox
-
-- Runs as non-root user (UID 1000)
-- Isolated filesystem (only /workspace accessible)
-- No persistent state between runs
-- Limited to safe CLI tools
-- Can't modify agent code from within container
-
-### Agent Security
-
-- Input validation against parameter schemas
-- Path traversal protection
-- Shell injection prevention with `shlex.quote`
-- Command timeout enforcement
-- Output size limits
-- Explicit `shell=False` in subprocess calls
-
-### Best Practices
-
-- Always use Docker sandbox for untrusted tasks
-- Review commands.json before use
-- Set appropriate timeout values
-- Monitor agent logs
-- Use minimal tool sets (principle of least privilege)
-
-## 🛠 Development
-
-### Project Structure
-
-```text
-tiny-agent/
-├── agent_core.py          # Core agent logic (~380 lines)
-├── agent_cli.py           # CLI wrapper (~180 lines)
-├── agent_api.py           # HTTP API (~330 lines)
-├── version.py             # Version information
-├── commands.json          # Default tool definitions
-├── requirements.txt       # Python dependencies
-├── pyproject.toml         # Package configuration
-│
-├── templates/             # 50+ reusable tool templates
-│   ├── basic/
-│   ├── development/
-│   ├── data/
-│   └── devops/
-│
-├── examples/              # 4 complete use cases
-│   ├── analyze-codebase/
-│   ├── log-analysis/
-│   ├── data-processing/
-│   └── devops-tasks/
-│
-├── .claude/
-│   ├── commands/          # Custom slash commands
-│   │   └── release-github.md
-│   └── reports/           # Refactoring reports
-│
-├── Dockerfile             # Docker sandbox
-├── docker-compose.yml     # Docker Compose config
-├── setup.sh               # Automated setup script
-├── agent.sh               # Unified runner (local/sandbox)
-├── CHANGELOG.md           # Version history
-└── README.md              # This file
-```
-
-### Running Tests
-
-```bash
-# Run agent tests
-./agent.sh "List all files in the current directory"
-./agent.sh "Find all Python files"
-
-# Run API tests
-python agent_api.py &  # Start server
-python test_agent_api.py
-
-# Run in Docker
-docker build -t tiny-agent:latest .
-docker run --rm \
-  -v $(pwd)/workspace:/workspace \
-  -e OPENAI_API_KEY="$OPENAI_API_KEY" \
-  tiny-agent:latest \
-  "List files"
-```
-
-### Building Docker Image
-
-```bash
-# Build
-docker build -t tiny-agent:latest .
-
-# Run
-docker run --rm -it \
-  -v $(pwd)/workspace:/workspace \
-  -e OPENAI_API_KEY="$OPENAI_API_KEY" \
-  tiny-agent:latest \
-  "Your task here"
-
-# Shell into container
-docker run --rm -it \
-  -v $(pwd)/workspace:/workspace \
-  tiny-agent:latest \
-  /bin/bash
-```
-
-### Creating a Release
-
-Use the `/release-github` command in Claude Code for guided release process:
-
-- Version bumping
-- CHANGELOG.md updates
-- Git tagging
-- GitHub release creation
-
-See [.claude/commands/release-github.md](.claude/commands/release-github.md) for details.
-
-## 📚 Documentation
-
-- **[CHANGELOG.md](CHANGELOG.md)** - Version history and release notes
-- **[UNIX_IO.md](UNIX_IO.md)** - Detailed I/O documentation and examples
-- **[templates/README.md](templates/README.md)** - Template documentation
-- **[examples/README.md](examples/README.md)** - Example use cases
-- **[.claude/reports/](.claude/reports/)** - Refactoring and implementation reports
-
-## 🤝 Contributing
-
-Contributions welcome! Areas for improvement:
-
-1. Additional templates for specific domains
-2. More complete examples
-3. Support for additional LLM providers
-4. Test coverage
-5. Documentation improvements
-
-**Process:**
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests if applicable
-5. Submit a pull request
-
-## 📄 License
-
-MIT License - see [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-Built with:
-- OpenAI API / Anthropic API for LLM capabilities
-- Docker for sandboxed execution
-- Flask for HTTP API
-- Python standard library for core functionality
-
-## 📊 Version History
-
-See [CHANGELOG.md](CHANGELOG.md) for detailed version history.
-
-**Current version:** 0.3.0
-
-```bash
-# Check version
-python version.py
-```
-
----
-
-**Keep the core minimal, extend with templates and examples.** 🎯
-
-For questions or issues, please open an issue on GitHub.
+MIT — see [LICENSE](LICENSE).
